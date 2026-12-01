@@ -85,7 +85,6 @@ rec {
   mkUserHome = { config, userConf, system ? "aarch64-darwin" }:
     { ... }: {
       imports = [
-        (hyprland.homeManagerModules.default)
         (agenix.homeManagerModules.default)
         (import ../home/darwin/modules)
         (import ../home/nixos/modules)
@@ -103,11 +102,6 @@ rec {
     user,
     system ? "x86_64-linux",
     hostsDir ? ../system/arch/hosts,
-    # Hyprland's home-manager module is only needed on GUI hosts. Pulling
-    # it in on headless boxes (DGX) triggers a submodule fetch of
-    # hyprland-protocols, which fails on an already-shallow-cloned cache
-    # ("shallow roots are not allowed to be updated"). Arch hosts keep it.
-    enableHyprland ? true,
   }:
     let
       pkgs = inputs.self.legacyPackages."${system}";
@@ -120,7 +114,6 @@ rec {
         inherit pkgs;
         modules = [
           inputs.nixvim.homeModules.nixvim
-        ] ++ (lib.optional enableHyprland hyprland.homeManagerModules.default) ++ [
           (agenix.homeManagerModules.default)
           (import ../home/arch/modules)
           (import userOptions)
@@ -201,7 +194,6 @@ rec {
         unstable = import inputs.nixpkgs {inherit system;};
         #nixos = Dedicated Build on Metal
         nixosModules = [
-          (hyprland.nixosModules.default)
           (inputs.home-manager.nixosModules.home-manager)
           (
             {
