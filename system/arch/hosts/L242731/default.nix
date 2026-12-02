@@ -110,6 +110,10 @@
         package = null;
       };
       vscode.enable = true;
+      antigravity = {
+        enable = true;
+        cli.enable = true;
+      };
       pearDesktop.enable = true;
       opencode = {
         enable = true;
