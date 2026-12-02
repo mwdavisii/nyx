@@ -9,7 +9,7 @@ in
     package = mkOption {
       description = "Package for the Antigravity IDE. Set to null to use a system-installed copy (e.g. via AUR on Arch).";
       type = with types; nullOr package;
-      default = pkgs.antigravity;
+      default = pkgs.antigravity-ide;
     };
     cli = {
       enable = mkEnableOption "Google Antigravity CLI (terminal agent client)";
