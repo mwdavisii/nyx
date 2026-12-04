@@ -161,9 +161,14 @@ chmod +x 03-setup-nix.sh
   sudo passwd <name>
   ```
 
-  SDDM will list them on next boot; Hyprland + ambxst sessions are handled by
-  the `mwdavisii`-managed `nyx-hyprland-session` wrapper. No extra Nix profiles
-  needed — these are plain Arch users with Steam access.
+  SDDM will list them on next boot. Each family account has its own standalone
+  home-manager configuration built from this flake (`prometheus-<name>`, using
+  the shared module `system/arch/hosts/prometheus-family` and the
+  `home/shared/profiles/family-desktop.nix` profile). Those configurations are
+  activated by the admin account — children do not run home-manager themselves.
+  The SDDM `nyx-hyprland-session` wrapper sources each user's
+  `hm-session-vars.sh`, so the per-user Nix environment is present inside the
+  Hyprland + ambxst session.
 
 ## Ongoing Use
 
@@ -173,6 +178,16 @@ cd ~/code/nyx
 ```
 
 `switch.sh` automatically runs `02-install-packages.sh --sync` (core packages, no prompts) before `home-manager switch` on Arch, so new system packages are picked up on every switch.
+
+On prometheus, rebuild the family accounts from the same checkout with:
+
+```bash
+cd ~/code/nyx
+./family-switch.sh                 # every prometheus-* config
+./family-switch.sh prometheus-henry  # just one
+```
+
+It builds each `prometheus-<name>` activation package and runs it as that account (pass `prometheus-*` attrs to limit the run).
 
 To add optional packages interactively (AMD gaming, security tools, WARP):
 

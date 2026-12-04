@@ -164,6 +164,21 @@
             user = "mwdavisii";
             system = "x86_64-linux";
           };
+          # Family accounts on prometheus. Each gets the same Hyprland config
+          # as the adult account via the shared family-desktop profile
+          # (home/shared/profiles/family-desktop.nix). Activated by the admin
+          # account with ./family-switch.sh — the kids cannot read this repo
+          # (their /home/mwdavisii is 0700) and have no home-manager on PATH.
+          prometheus-mwdavisiii = {
+            user = "mwdavisiii";
+            config = "prometheus-family";
+            system = "x86_64-linux";
+          };
+          prometheus-henry = {
+            user = "henry";
+            config = "prometheus-family";
+            system = "x86_64-linux";
+          };
           aether = {
             user = "mwdavisii";
             system = "x86_64-linux";
