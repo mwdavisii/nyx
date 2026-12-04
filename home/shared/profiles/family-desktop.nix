@@ -1,11 +1,13 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, inputs, ... }:
 
 # Shared family / kid desktop profile for prometheus.
 #
 # Curated subset of nyx.modules for family accounts on the Prometheus gaming
 # PC: the same Hyprland Lua config as the adult account (shared monitors.lua,
 # startup/options/binds/rules) with a small, kid-appropriate app set — kitty,
-# Chrome, Firefox. Deliberately omitted: kmonad, gnupg, git, all ai.* / dev.* /
+# Chrome, Firefox, and kmonad (hypr/startup.lua runs ~/.config/kmonad/selectKBD.sh
+# at login, so every account needs the same keyboard remaps). Deliberately
+# omitted: gnupg, git, all ai.* / dev.* /
 # sdr.* modules, obs/streaming/discord/slack/signal/nextcloud, gaming.* (Steam
 # and Lutris are pacman system packages on prometheus, shared by the system
 # install) and anything touching secrets/agenix.
@@ -32,12 +34,19 @@
         enable = true;
         config = ../../config/.config/kanshi/config;
       };
+      # Same build as the admin account so the shared .kbd files behave identically.
+      kmonad = {
+        enable = true;
+        package = inputs.kmonad.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      };
     };
     app = {
       kitty = { enable = true; package = null; }; # pacman-installed
       chrome = { enable = true; package = null; makeDefaultBrowser = true; };
       firefox.enable = true;
     };
+    # ~/games -> /mnt/games so Steam can use the shared library from $HOME.
+    gaming.sharedLibrary.enable = true;
     shell = {
       bash.enable = true;
       zsh.enable = true;

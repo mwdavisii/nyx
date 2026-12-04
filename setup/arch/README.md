@@ -44,7 +44,7 @@ The script will prompt for:
 | Target disk | Selected by number from a list — **this disk will be wiped** |
 | Hostname | Machine hostname — defaults to `L242731`, press enter to accept |
 | Username | Your Linux username — defaults to `mdavis67`, press enter to accept |
-| LUKS passphrase | Disk encryption password — entered on every boot |
+| LUKS passphrase | Disk encryption password — entered on every boot until TPM2 auto-unlock is enrolled (see below) |
 | Root password | For the root account |
 | User password | For your user account |
 | Final confirmation | Type `YES` to proceed |
@@ -62,8 +62,8 @@ All prompts are collected before any destructive action.
    - `@snapshots` mounted at `/.snapshots`
 3. **Pacstraps** a minimal base system (base, linux, linux-firmware, btrfs-progs, CPU microcode, sudo, vim, git, curl, zsh, base-devel, networkmanager)
 4. **Configures** timezone (America/Chicago), locale (en_US.UTF-8), hostname (defaults to L242731)
-5. **Sets up** mkinitcpio with the `encrypt` and `microcode` hooks
-6. **Installs** systemd-boot with an entry that unlocks the encrypted root (`allow-discards` so TRIM reaches the SSD)
+5. **Sets up** a systemd-based initramfs (`systemd`, `sd-encrypt`, `microcode` hooks)
+6. **Installs** systemd-boot with an entry that unlocks the encrypted root via `rd.luks.*` (`discard` so TRIM reaches the SSD; `tpm2-device=auto` so an enrolled TPM unlocks it)
 7. **Creates** user `mdavis67` (wheel group, sudo access)
 8. **Enables** NetworkManager
 
@@ -74,6 +74,35 @@ reboot
 ```
 
 Remove the installation media when prompted. The system will ask for your LUKS passphrase, then drop you to a **TTY login prompt**.
+
+### TPM2 auto-unlock (optional)
+
+To stop typing the LUKS passphrase at boot, enroll the TPM into a spare LUKS
+keyslot. The passphrase stays as a fallback. Requires Secure Boot to be on
+(PCR 7 binds the key to the Secure Boot state — if it is disabled or its keys
+change, the TPM refuses and you are prompted for the passphrase):
+
+```bash
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/<luks-partition>
+# add --tpm2-with-pin=yes to require a short PIN instead
+```
+
+Re-enroll after changing Secure Boot keys or BIOS settings that affect PCR 7:
+
+```bash
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/<luks-partition>
+```
+
+Trade-off: the initramfs on the ESP is not signed, so an attacker with
+physical access could replace it to capture the unsealed key. It still
+protects a removed or discarded drive.
+
+**Migrating a host installed with the old busybox `encrypt` hook:** switch
+`HOOKS` to `(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt btrfs filesystems fsck)`,
+run `sudo mkinitcpio -P`, and in `/boot/loader/entries/arch.conf` prepend
+`rd.luks.name=<UUID>=cryptroot rd.luks.options=<UUID>=tpm2-device=auto,discard`
+to `options`. Keep the old `cryptdevice=` param alongside it so snapshot boot
+entries that still carry an old `encrypt` initramfs can unlock.
 
 ## Phase 2 — Desktop Packages (after first login)
 
@@ -157,8 +186,24 @@ chmod +x 03-setup-nix.sh
 - Add family accounts manually (they are not managed by this repo):
 
   ```bash
-  sudo useradd -m -c "<Name>" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games <name>
+  sudo useradd -m -c "<Name>" -s /bin/zsh -G video,audio,network,storage,input,plugdev,uinput,games <name>
   sudo passwd <name>
+  ```
+
+  Do **not** add family accounts to `wheel` (it grants full sudo). They don't
+  need it: `family-switch.sh` activates their home-manager profile from the
+  admin account, and each account owns its own `~/.local/state/nix` profile.
+
+  Shared game storage lives on the games disk at `/mnt/games` (not under the
+  admin's 0700 home, which other accounts can't traverse). It is setgid
+  `games` with default ACLs so anything one account installs stays writable by
+  the others; add Steam/Heroic library folders there. One-time setup:
+
+  ```bash
+  # /etc/fstab: UUID=<games-disk> /mnt/games ext4 defaults,noatime,nofail,x-systemd.device-timeout=5s 0 2
+  sudo chgrp games /mnt/games && sudo chmod 2775 /mnt/games
+  sudo setfacl -m g:games:rwx -d -m g:games:rwx -d -m u::rwx -d -m o::rx /mnt/games
+  sudo gpasswd -a <admin> games
   ```
 
   SDDM will list them on next boot. Each family account has its own standalone

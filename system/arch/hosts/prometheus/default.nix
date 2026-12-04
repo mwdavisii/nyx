@@ -55,6 +55,8 @@
       };
       vial.enable = true;
     };
+    # ~/games -> /mnt/games (shared, setgid games disk; see setup/arch/README.md).
+    gaming.sharedLibrary.enable = true;
     ai = {
       launcher.enable = true;
       chatgpt.enable = true;

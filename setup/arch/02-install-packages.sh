@@ -980,6 +980,8 @@ fi
 # --- TRIM through dm-crypt ---
 # btrfs auto-enables discard=async on SSDs, but only if dm-crypt passes
 # discards through. The free-space-pattern leak is an accepted trade-off.
+# Only touches legacy `cryptdevice=` entries (busybox encrypt hook); sd-encrypt
+# entries carry `discard` in rd.luks.options instead.
 for _entry in /boot/loader/entries/*.conf; do
   [[ -f "$_entry" ]] || continue
   if grep -qE 'cryptdevice=[^ :]+:[^ :]+( |$)' "$_entry"; then

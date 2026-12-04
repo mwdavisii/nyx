@@ -7,7 +7,9 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("dbus-update-activation-environment --all")
   hl.exec_cmd([[gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark']])
   hl.exec_cmd("wl-clip-persist --clipboard regular")
-  hl.exec_cmd("hyprpm reload -n")
+  -- hyprpm state is per-user (/var/cache/hyprpm/$USER) and creating it needs sudo; family
+  -- accounts have none, so an unguarded reload spams "Failed to run a superuser cmd" notifications.
+  hl.exec_cmd([[[ -d "/var/cache/hyprpm/$USER" ] && hyprpm reload -n]])
   hl.exec_cmd("gamepad_idle_inhibit >/dev/null 2>&1")
   hl.exec_cmd("ambxst")
   hl.exec_cmd("~/.config/kmonad/selectKBD.sh")
