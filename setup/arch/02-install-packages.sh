@@ -744,8 +744,7 @@ EOF
   sudo systemctl set-default graphical.target
   echo ""
   echo "  SDDM is enabled. Reboot (or 'sudo systemctl start sddm') to reach the"
-  echo "  family login. Create family accounts manually, e.g.:"
-  echo "    sudo useradd -m -c \"Henry\" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games henry && sudo passwd henry"
+  echo "  family login. Create family accounts manually with useradd/passwd."
   echo ""
 else
   info "Skipping SDDM setup (not prometheus)."
