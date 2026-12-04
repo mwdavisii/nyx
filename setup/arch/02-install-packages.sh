@@ -525,6 +525,28 @@ else
   fi
 fi
 
+# Publish a read-only snapshot of the shell to /opt/ambxst so every account on
+# the machine can run it. Family/kid accounts cannot read the admin's 0700
+# home, so $HOME/.local/src/ambxst is invisible to them, and each of them
+# re-downloading ambxst would be wasteful. The Hyprland module's wrapper and
+# activations fall back to /opt/ambxst when a user has no checkout of their own.
+# This is a snapshot: it is only refreshed when this script runs as the admin.
+if [ -d "$HOME/.local/src/ambxst" ]; then
+  info "Publishing read-only Ambxst copy to /opt/ambxst..."
+  sudo mkdir -p /opt/ambxst
+  if command -v rsync &>/dev/null; then
+    sudo rsync -a --delete --exclude=.git "$HOME/.local/src/ambxst/" /opt/ambxst/ \
+      || warn "rsync to /opt/ambxst failed — other accounts keep the previous copy"
+  else
+    # No rsync on this box: stream a tar of the tree instead, still skipping .git.
+    if ! tar -C "$HOME/.local/src/ambxst" -cf - --exclude=.git . | sudo tar -C /opt/ambxst -xf -; then
+      warn "tar copy to /opt/ambxst failed — other accounts keep the previous copy"
+    fi
+  fi
+  sudo chmod -R a+rX /opt/ambxst \
+    || warn "chmod on /opt/ambxst failed — other accounts may not be able to read it"
+fi
+
 
 
 # ---------------------------------------------------------------------------

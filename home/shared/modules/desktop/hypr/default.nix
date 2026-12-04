@@ -95,9 +95,23 @@ let
     export PATH="$HOME/.local/bin:$PATH"
     export QML2_IMPORT_PATH="$HOME/.local/lib/qml:$QML2_IMPORT_PATH"
     export QML_IMPORT_PATH="$QML2_IMPORT_PATH"
-    bin="$HOME/.local/libexec/ambxst/ambxst"
-    [ -x "$bin" ] || bin="$HOME/.local/src/ambxst/backend/ambxst"
-    exec "$bin" "$@"
+    # Search order: the per-user build from buildAmbxstBackend, then the
+    # upstream checkout, then the read-only system copy published by
+    # setup/arch/02-install-packages.sh (used by accounts with no checkout of
+    # their own — /opt/ambxst is readable by everyone).
+    for bin in \
+      "$HOME/.local/libexec/ambxst/ambxst" \
+      "$HOME/.local/src/ambxst/backend/ambxst" \
+      "/opt/ambxst/backend/ambxst" \
+      "/opt/ambxst/libexec/ambxst/ambxst"
+    do
+      if [ -x "$bin" ]; then
+        exec "$bin" "$@"
+      fi
+    done
+    echo "ambxst: no ambxst binary found (checked ~/.local/libexec, ~/.local/src and /opt/ambxst)" >&2
+    echo "ambxst: run setup/arch/02-install-packages.sh as the admin account to publish /opt/ambxst" >&2
+    exit 127
   '';
   wallpaper_random = pkgs.writeShellScriptBin "wallpaper_random" ''
     #!/usr/bin/env bash
@@ -376,7 +390,11 @@ in
 
     home.activation.fixAmbxstRepoMarker = lib.hm.dag.entryAfter ["writeBoundary"] ''
       $DRY_RUN_CMD mkdir -p "$HOME/.local/share/ambxst"
-      $DRY_RUN_CMD printf '%s\n' "$HOME/.local/src/ambxst" > "$HOME/.local/share/ambxst/shell_repo"
+      # Prefer the user's own checkout; accounts without one use the read-only
+      # system copy so the backend can still find the shell sources.
+      repo="$HOME/.local/src/ambxst"
+      [ -d "$repo" ] || repo="/opt/ambxst"
+      $DRY_RUN_CMD printf '%s\n' "$repo" > "$HOME/.local/share/ambxst/shell_repo"
     '';
 
     # Build the ambxst backend from source outside the upstream checkout (so
@@ -384,6 +402,9 @@ in
     home.activation.buildAmbxstBackend = lib.hm.dag.entryAfter ["writeBoundary"] ''
       src="$HOME/.local/src/ambxst"
       out="$HOME/.local/libexec/ambxst"
+      # No local checkout (fresh family account): build from the read-only
+      # system copy published by setup/arch/02-install-packages.sh instead.
+      [ -d "$src/backend" ] || src="/opt/ambxst"
       if [ -d "$src/backend" ]; then
         rev=$(${pkgs.git}/bin/git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)
         if [ ! -x "$out/ambxst" ] || [ "$(cat "$out/rev" 2>/dev/null)" != "$rev" ]; then
