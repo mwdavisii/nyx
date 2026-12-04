@@ -116,7 +116,7 @@ The script will prompt for optional extras:
 5. **Security tools** (optional) — CrowdStrike Falcon, Cisco Secure Client
 6. **Cloudflare WARP** (optional) — DNS/VPN via AUR
 7. **Enables** bluetooth service
-8. **System tuning** (always, including `--sync`) — CPU microcode + `microcode` hook, `allow-discards` on the LUKS boot entry + `fstrim.timer`, zram swap (zstd, RAM/2), zram-tuned VM sysctls and `kernel.split_lock_mitigate=0` (`/etc/sysctl.d/90-nyx-tuning.conf`), `systemd-oomd`, `intel-media-driver` on Intel iGPUs, and snapper for `/` on the `@snapshots` layout
+8. **System tuning** (always, including `--sync`) — CPU microcode + `microcode` hook, `allow-discards` on the LUKS boot entry + `fstrim.timer`, zram swap (zstd, RAM/2), zram-tuned VM sysctls and `kernel.split_lock_mitigate=0` (`/etc/sysctl.d/90-nyx-tuning.conf`), `systemd-oomd`, `intel-media-driver` on Intel iGPUs, `lact` + `lactd` on AMD GPUs, `libva-utils` (`vainfo`), and snapper for `/` on the `@snapshots` layout
 
 This script is idempotent — safe to re-run at any time. It uses `--needed` to skip already-installed packages. It also runs automatically (in `--sync` mode, core packages only) via `./switch.sh`.
 
