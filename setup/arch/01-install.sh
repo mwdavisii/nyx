@@ -208,8 +208,11 @@ echo "LANG=${LOCALE}" > /etc/locale.conf
 # --- Hostname ---
 echo "${HOSTNAME}" > /etc/hostname
 
-# --- mkinitcpio — add encrypt hook (microcode hook early-loads the ucode package) ---
-sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt btrfs filesystems fsck)/' /etc/mkinitcpio.conf
+# --- mkinitcpio — systemd-based initramfs with sd-encrypt ---
+# sd-encrypt (not the busybox `encrypt` hook) is required for TPM2 auto-unlock
+# via systemd-cryptenroll; see setup/arch/README.md "TPM2 auto-unlock".
+# The microcode hook early-loads the ucode package.
+sed -i 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt btrfs filesystems fsck)/' /etc/mkinitcpio.conf
 mkinitcpio -P
 
 # --- systemd-boot ---
@@ -228,7 +231,7 @@ cat > /boot/loader/entries/arch.conf <<ENTRY
 title   Arch Linux
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options cryptdevice=UUID=${LUKS_UUID}:${CRYPT_NAME}:allow-discards root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw
+options rd.luks.name=${LUKS_UUID}=${CRYPT_NAME} rd.luks.options=${LUKS_UUID}=tpm2-device=auto,discard root=/dev/mapper/${CRYPT_NAME} rootflags=subvol=@ rw
 ENTRY
 
 # --- Root password ---
