@@ -158,7 +158,7 @@
           # Family gaming PC (Arch + standalone home-manager) — Hyprland + ambxst.
           # SDDM provides the graphical multi-user login; Steam lives here.
           # setup/arch/02-install-packages.sh installs/enables SDDM and
-          # force-enables gaming packages on this host. Accounts (hhdmem,
+          # force-enables gaming packages on this host. Accounts (henry,
           # memmwd3) are plain Arch users created manually with useradd/passwd.
           prometheus = {
             user = "mwdavisii";

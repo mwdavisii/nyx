@@ -154,11 +154,11 @@ chmod +x 03-setup-nix.sh
   the `/usr/local/bin/nyx-hyprland-session` wrapper (so Nix/home-manager
   environment is present inside the session), wires gnome-keyring into
   `/etc/pam.d/sddm`, and enables `sddm.service`.
-- Add family accounts manually (example for `hhdmem` / `memmwd3`):
+- Add family accounts manually (example for `henry` / `memmwd3`):
 
   ```bash
-  sudo useradd -m -c "Hhdmem" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games hhdmem
-  sudo passwd hhdmem
+  sudo useradd -m -c "Henry" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games henry
+  sudo passwd henry
   sudo useradd -m -c "Memmwd3" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games memmwd3
   sudo passwd memmwd3
   ```

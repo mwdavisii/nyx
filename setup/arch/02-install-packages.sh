@@ -532,7 +532,12 @@ fi
 # ---------------------------------------------------------------------------
 
 info "Configuring Flatpak and installing apps..."
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+# --if-not-exists still fetches the .flatpakrepo first, so skip the network
+# call entirely when the remote is already configured.
+if ! flatpak remotes --user --columns=name | grep -qx flathub; then
+  flatpak remote-add --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+    || warn "Failed to add Flathub remote — skipping"
+fi
 flatpak install --user -y flathub com.github.iwalton3.jellyfin-media-player || warn "jellyfin-media-player Flatpak install failed — skipping"
 
 # ---------------------------------------------------------------------------
@@ -666,6 +671,12 @@ GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 [Theme]
 Current=breeze
 
+# Hide the Nix build users (nixbld1..N, shell nologin) from the greeter.
+# Filter by shell, not UID: useradd here allocates family accounts above the
+# nixbld range (30033+), so a MaximumUid cap would hide them too.
+[Users]
+HideShells=/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false
+
 [Wayland]
 CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
 SessionDir=/usr/local/share/wayland-sessions
@@ -734,7 +745,7 @@ EOF
   echo ""
   echo "  SDDM is enabled. Reboot (or 'sudo systemctl start sddm') to reach the"
   echo "  family login. Create family accounts manually, e.g.:"
-  echo "    sudo useradd -m -c \"Hhdmem\" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games hhdmem && sudo passwd hhdmem"
+  echo "    sudo useradd -m -c \"Henry\" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games henry && sudo passwd henry"
   echo ""
 else
   info "Skipping SDDM setup (not prometheus)."
