@@ -9,11 +9,6 @@
     stateVersion = "26.05";
 
     packages = with pkgs; [
-      # Wrapper to launch calibre with system Python (Nix python shadows /usr/bin/python3
-      # and lacks python-msgpack which calibre needs)
-      (writeShellScriptBin "calibre" ''exec /usr/bin/python3 /usr/bin/calibre "$@"'')
-      (writeShellScriptBin "calibredb" ''exec /usr/bin/python3 /usr/bin/calibredb "$@"'')
-      (writeShellScriptBin "calibre-server" ''exec /usr/bin/python3 /usr/bin/calibre-server "$@"'')
       rustup
       vhs
       gnupg
@@ -48,7 +43,10 @@
       hypr = {
         enable = true;
         gpuPackages = false;
-        ttyLaunch = true;
+        # Family gaming PC: SDDM provides a graphical multi-user login, so do
+        # not auto-launch Hyprland from tty1 (that path is single-user only).
+        # setup/arch/02-install-packages.sh installs and enables SDDM on this host.
+        ttyLaunch = false;
         monitors = ../../../../home/config/.config/hypr/monitors.lua;
       };
       kmonad = {

@@ -138,7 +138,34 @@ chmod +x 03-setup-nix.sh
 ### After bootstrap completes
 
 - Reboot: `sudo reboot`
-- On every subsequent boot: LUKS passphrase → TTY login prompt → enter credentials → Hyprland launches automatically
+- On every subsequent boot: LUKS passphrase → TTY login prompt → enter credentials → Hyprland launches automatically (on `prometheus`, an SDDM graphical login replaces the TTY step — see below)
+
+## Prometheus — family gaming PC
+
+`prometheus` is the exception to the TTY auto-launch flow:
+
+- `hypr.ttyLaunch` is `false` in `system/arch/hosts/prometheus/default.nix`; SDDM
+  provides the graphical login so each family member picks their own account.
+- `02-install-packages.sh` treats gaming as non-optional there: it skips the
+  gaming prompts and always installs the AMD/Mesa/Vulkan + Steam/Lutris/gamemode/
+  ES-DE set (multilib included), including in `--sync` runs.
+- The same script installs the SDDM stack (`sddm`, Qt6 greeter modules, `kwin`
+  for the Wayland greeter), writes `/etc/sddm.conf.d/10-wayland.conf`, installs
+  the `/usr/local/bin/nyx-hyprland-session` wrapper (so Nix/home-manager
+  environment is present inside the session), wires gnome-keyring into
+  `/etc/pam.d/sddm`, and enables `sddm.service`.
+- Add family accounts manually (example for `hhdmem` / `memmwd3`):
+
+  ```bash
+  sudo useradd -m -c "Hhdmem" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games hhdmem
+  sudo passwd hhdmem
+  sudo useradd -m -c "Memmwd3" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games memmwd3
+  sudo passwd memmwd3
+  ```
+
+  SDDM will list them on next boot; Hyprland + ambxst sessions are handled by
+  the `mwdavisii`-managed `nyx-hyprland-session` wrapper. No extra Nix profiles
+  needed — these are plain Arch users with Steam access.
 
 ## Ongoing Use
 
