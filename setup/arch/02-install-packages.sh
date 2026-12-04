@@ -865,6 +865,17 @@ if lspci | grep -iE '(vga|display).*intel' >/dev/null; then
   sudo pacman -S --needed --noconfirm intel-media-driver
 fi
 
+# --- AMD dGPU tuning (LACT: fan curves / power limits / undervolt via lactd) ---
+if lspci | grep -iE '(vga|display).*(amd|ati)' >/dev/null; then
+  sudo pacman -S --needed --noconfirm lact
+  sudo systemctl enable --now lactd.service
+fi
+
+# --- VA-API diagnostics (vainfo) for any GPU with a VA-API driver ---
+if lspci | grep -iE '(vga|display).*(intel|amd|ati)' >/dev/null; then
+  sudo pacman -S --needed --noconfirm libva-utils
+fi
+
 # --- snapper (root only, when the @snapshots layout from 01-install.sh exists) ---
 if [[ "$(findmnt -n -o FSTYPE /)" == btrfs ]] \
    && findmnt -n /.snapshots &>/dev/null \

@@ -112,7 +112,7 @@
       audio-devices = {
         enable = true;
         disabledCards = [
-          "alsa_card.pci-0000_03_00.1"     # GPU HDMI/DP audio (Dell monitor)
+          "alsa_card.pci-0000_04_00.1"     # GPU HDMI/DP audio (RX 9070 XT)
           "alsa_card.usb-Generic_USB_Audio-00"
         ];
         disabledNodes = [
@@ -121,12 +121,10 @@
         ];
         cardProfiles = {
           "alsa_card.usb-Logitech_PRO_X_2_LIGHTSPEED_0000000000000000-00" = "output:analog-stereo+input:mono-fallback";
-          "alsa_card.pci-0000_0a_00.0" = "output:analog-stereo"; # AE-5 Plus
         };
         outputPriorities = {
           "alsa_output.usb-Logitech_PRO_X_2_LIGHTSPEED_0000000000000000-00.analog-stereo" = 3000;
           "~alsa_output.usb-Creative*" = 2000; # Pebble X Plus (unverified name)
-          "alsa_output.pci-0000_0a_00.0.analog-stereo" = 1000; # AE-5 Plus
         };
       };
       streaming = {

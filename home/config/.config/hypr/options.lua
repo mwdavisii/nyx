@@ -27,6 +27,10 @@ hl.config({
     column_width = 0.5,
     fullscreen_on_one_column = true,
   },
+  misc = {
+    -- adaptive sync only for fullscreen apps (games); avoids desktop flicker
+    vrr = 2,
+  },
   render = {
     -- auto HDR on fullscreen video forces a modeset; the Alienware panels drop signal
     cm_auto_hdr = 0,
