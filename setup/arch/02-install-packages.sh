@@ -66,11 +66,15 @@ if [[ "$SYNC_MODE" == false ]]; then
   echo "============================================================"
   echo ""
 
-  read -rp "Install gaming packages (Steam, Lutris, etc.)? [y/N] " games_input
-  INSTALL_GAMES="${games_input,,}"
+  if [[ "$(hostname)" != "prometheus" ]]; then
+    read -rp "Install gaming packages (Steam, Lutris, etc.)? [y/N] " games_input
+    INSTALL_GAMES="${games_input,,}"
 
-  read -rp "Install AMD graphics driverspackages (Vulkan, etc.)? [y/N] " amd_input
-  INSTALL_AMD_GAMING="${amd_input,,}"
+    read -rp "Install AMD graphics driverspackages (Vulkan, etc.)? [y/N] " amd_input
+    INSTALL_AMD_GAMING="${amd_input,,}"
+  else
+    info "prometheus: gaming is always installed (family gaming PC) — skipping prompts."
+  fi
 
   read -rp "Install Ollama with ROCm (local LLM inference on AMD GPU)? [y/N] " ollama_input
   INSTALL_OLLAMA="${ollama_input,,}"
@@ -97,6 +101,19 @@ if [[ "$SYNC_MODE" == false ]]; then
   INSTALL_3DPRINTING="${printing_input,,}"
 
   echo ""
+fi
+
+# ---------------------------------------------------------------------------
+# Host defaults — prometheus is the family gaming PC
+# ---------------------------------------------------------------------------
+# Gaming is not optional there: force the AMD driver and Steam/Lutris/gamemode/
+# ES-DE blocks on for every run, including --sync, so re-running this script
+# keeps the machine provisioned without prompts. Other hosts keep the
+# interactive opt-in above.
+if [[ "$(hostname)" == "prometheus" ]]; then
+  INSTALL_GAMES="y"
+  INSTALL_AMD_GAMING="y"
+  info "prometheus: forcing gaming + AMD driver packages (family gaming PC)."
 fi
 
 # ---------------------------------------------------------------------------
@@ -128,6 +145,9 @@ if pacman -Q opencode-bin &>/dev/null && ! pacman -Q opencode &>/dev/null; then
   sudo pacman -R --noconfirm opencode-bin
 fi
 
+# sddm and the qt6-* greeter modules double as the family display manager
+# stack; only prometheus enables the service (see Step 12b). Installing them
+# here keeps the package set in one place so a re-run always converges.
 sudo pacman -S --needed --noconfirm \
   \
   foot kitty alacritty \
@@ -139,6 +159,11 @@ sudo pacman -S --needed --noconfirm \
   hyprland \
   hyprpm \
   hyprlock \
+  \
+  sddm \
+  qt6-svg \
+  qt6-virtualkeyboard \
+  qt6-wayland \
   \
   xdg-desktop-portal-hyprland \
   xdg-desktop-portal-gtk \
@@ -608,6 +633,111 @@ session    optional     pam_gnome_keyring.so auto_start
 password   include      system-local-login
 password   optional     pam_gnome_keyring.so
 EOF
+fi
+
+# ---------------------------------------------------------------------------
+# Step 12b — SDDM display manager (prometheus family host only)
+# ---------------------------------------------------------------------------
+# aether and the work laptops keep the tty zsh auto-launch path (hypr.ttyLaunch);
+# the family gaming PC needs a graphical login so each family member can pick
+# their own account. Config lives in /etc/sddm.conf.d/ so it survives package
+# upgrades and overrides the packaged defaults in /usr/lib/sddm/sddm.conf.d/.
+if [[ "$(hostname)" == "prometheus" ]]; then
+  info "Configuring SDDM display manager for family login (prometheus)..."
+
+  # kwin supplies kwin_wayland, the compositor the Wayland greeter runs in.
+  # It also pulls the breeze theme selected by [Theme] Current below, so the
+  # family does not need a separate plasma install.
+  sudo pacman -S --needed --noconfirm kwin
+
+  sudo mkdir -p /etc/sddm.conf.d
+  # Wayland greeter for a Wayland-only desktop; no autologin (everyone gets
+  # their own session); kwin_wayland is the compositor SDDM documents for the
+  # Wayland greeter. SessionDir is narrowed to the Nyx wrapper below so the
+  # greeter shows one working "Hyprland" entry instead of every installed
+  # wayland session (some of which have no config on this machine).
+  sudo tee /etc/sddm.conf.d/10-wayland.conf > /dev/null <<'EOF'
+# Nyx: family login on prometheus.
+# Managed by setup/arch/02-install-packages.sh — local edits are overwritten.
+[General]
+DisplayServer=wayland
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+
+[Theme]
+Current=breeze
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+SessionDir=/usr/local/share/wayland-sessions
+EOF
+
+  # SDDM does not start a login shell, so the Nix daemon profile and the
+  # home-manager session variables are never sourced. Without them
+  # ~/.nix-profile/bin is missing from PATH inside the graphical session and
+  # Nix-provided helpers referenced by the Hyprland config (wl-clip-persist,
+  # gamepad_idle_inhibit, ...) silently fail. Source the same files the tty
+  # launch path relies on, then start Hyprland the same way it does.
+  info "Installing Hyprland session wrapper for SDDM..."
+  sudo mkdir -p /usr/local/bin /usr/local/share/wayland-sessions
+  sudo tee /usr/local/bin/nyx-hyprland-session > /dev/null <<'EOF'
+#!/bin/sh
+# Nyx Hyprland session entry for SDDM.
+# Managed by setup/arch/02-install-packages.sh — local edits are overwritten.
+if [ -e /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]; then
+  . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+fi
+if [ -e "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" ]; then
+  . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
+fi
+if command -v start-hyprland >/dev/null 2>&1; then
+  exec start-hyprland
+fi
+exec Hyprland
+EOF
+  sudo chmod 755 /usr/local/bin/nyx-hyprland-session
+
+  sudo tee /usr/local/share/wayland-sessions/hyprland.desktop > /dev/null <<'EOF'
+[Desktop Entry]
+Name=Hyprland
+Comment=An intelligent dynamic tiling Wayland compositor (Nyx)
+Exec=/usr/local/bin/nyx-hyprland-session
+Type=Application
+DesktopNames=Hyprland
+EOF
+
+  # Wire gnome-keyring into SDDM's PAM stack, mirroring the tty `login` stack
+  # above. Optional modules appended at the end are still processed, so only
+  # the missing lines are added (Arch's packaged /etc/pam.d/sddm already has
+  # some of them depending on the sddm release). Without this, Chrome/Steam
+  # cannot unlock the login keyring and ask for a new keyring password on
+  # every greeter login.
+  info "Wiring gnome-keyring into PAM SDDM stack..."
+  if [[ -f /etc/pam.d/sddm ]]; then
+    if ! grep -qE '^-?auth[[:space:]].*pam_gnome_keyring\.so' /etc/pam.d/sddm; then
+      echo "auth     optional  pam_gnome_keyring.so" | sudo tee -a /etc/pam.d/sddm > /dev/null
+    fi
+    if ! grep -qE '^-?session[[:space:]].*pam_gnome_keyring\.so auto_start' /etc/pam.d/sddm; then
+      echo "session  optional  pam_gnome_keyring.so auto_start" | sudo tee -a /etc/pam.d/sddm > /dev/null
+    fi
+    if ! grep -qE '^-?password[[:space:]].*pam_gnome_keyring\.so' /etc/pam.d/sddm; then
+      echo "password optional  pam_gnome_keyring.so" | sudo tee -a /etc/pam.d/sddm > /dev/null
+    fi
+  else
+    warn "/etc/pam.d/sddm is missing — keyring auto-unlock unavailable at the greeter"
+  fi
+
+  # graphical.target now waits on SDDM (hypr.ttyLaunch is false on this host in
+  # system/arch/hosts/prometheus/default.nix; re-run home-manager to apply it).
+  info "Enabling sddm.service..."
+  sudo systemctl enable sddm.service
+  sudo systemctl set-default graphical.target
+  echo ""
+  echo "  SDDM is enabled. Reboot (or 'sudo systemctl start sddm') to reach the"
+  echo "  family login. Create family accounts manually, e.g.:"
+  echo "    sudo useradd -m -c \"Hhdmem\" -s /bin/zsh -G wheel,video,audio,network,storage,input,plugdev,uinput,games hhdmem && sudo passwd hhdmem"
+  echo ""
+else
+  info "Skipping SDDM setup (not prometheus)."
 fi
 
 # Vial udev rule — grants user access to /dev/hidraw for any Vial-firmware keyboard

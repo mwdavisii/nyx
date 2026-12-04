@@ -15,6 +15,11 @@ start() {
     started=1
 }
 
+# Full-size Corsair board (media cluster + numpad need their own defsrc).
+if [[ -e /dev/input/by-id/usb-Corsair_CORSAIR_K70_RGB_MK.2_Mechanical_Gaming_Keyboard_1000C013AF7E98635FD54C3BF5001BC5-event-kbd ]]; then
+    start "Corsair K70 RGB MK.2" k70-mk2.kbd
+fi
+
 # Boards that can be plugged in next to another keyboard: start one instance
 # each so both stay remapped. The Razer Huntsman Mini is a 60% (no F-row, no
 # arrows), the Falchion is a 75%.
