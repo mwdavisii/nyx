@@ -15,3 +15,6 @@ result
 browser.json
 *.log
 mcp.json
+
+# superpowers plugin plans/specs (local working notes)
+docs/superpowers/
