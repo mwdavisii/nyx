@@ -30,6 +30,8 @@ hl.config({
   misc = {
     -- adaptive sync only for fullscreen apps (games); avoids desktop flicker
     vrr = 2,
+    -- let a new lock client take over after the lockscreen crashes (ambxst-supervise re-locks)
+    allow_session_lock_restore = true,
   },
   render = {
     -- auto HDR on fullscreen video forces a modeset; the Alienware panels drop signal

@@ -91,6 +91,74 @@ let
   # still looks for the axctl socket in /tmp while current axctl binds it in
   # $XDG_RUNTIME_DIR, leaving the shell with no focused monitor). Prefer the
   # binary built from source by home.activation.buildAmbxstBackend.
+  # Supervises the ambxst shell for the Hyprland session (started from
+  # hypr/startup.lua instead of bare `ambxst`).
+  #
+  # Quickshell owns both the idle listeners and the lockscreen, and the ambxst
+  # daemon exits instead of respawning it when qs dies. A crash while locked
+  # (e.g. monitors re-plugging on wake) leaves Hyprland's "lockscreen app died"
+  # screen with nothing left to recover it. On a crash this restarts ambxst and
+  # re-locks; misc.allow_session_lock_restore (options.lua) lets the new lock
+  # client take over the dead one. It always re-locks after a crash because the
+  # session's lock state isn't queryable — failing closed is the safe default.
+  #
+  # Clean exits (`ambxst quit` / `reload` go through IPC and log no
+  # "qs exited:" line; qs_restart SIGTERMs qs) are left alone. Output is kept in
+  # ~/.local/state/ambxst/ since Hyprland's own logs vanish with XDG_RUNTIME_DIR.
+  ambxst_supervise = pkgs.writeShellScriptBin "ambxst-supervise" ''
+    log_dir="''${XDG_STATE_HOME:-$HOME/.local/state}/ambxst"
+    mkdir -p "$log_dir"
+    log="$log_dir/ambxst.log"
+    [ -f "$log" ] && mv -f "$log" "$log.1"
+    : > "$log"
+    note() { echo "[ambxst-supervise] $(date '+%F %T') $*" >> "$log"; }
+
+    relock=0
+    fast_crashes=0
+    while :; do
+      start=$(date +%s)
+      from=$(( $(wc -l < "$log" 2>/dev/null || echo 0) + 1 ))
+      ambxst >> "$log" 2>&1 &
+      pid=$!
+
+      if [ "$relock" = 1 ]; then
+        # The daemon answers IPC slightly before the QML shell is up.
+        for _ in $(seq 1 60); do
+          if ambxst lock >/dev/null 2>&1; then
+            sleep 2
+            ambxst lock >/dev/null 2>&1 || true
+            note "re-locked session after crash"
+            break
+          fi
+          sleep 0.5
+        done
+        relock=0
+      fi
+
+      wait "$pid"
+      reason=$(tail -n "+$from" "$log" | grep -a "qs exited:" | tail -1 | sed 's/.*qs exited: //')
+      case "$reason" in
+        ""|"<nil>"|"signal: terminated")
+          note "ambxst exited cleanly (''${reason:-ipc shutdown}); not restarting"
+          exit 0 ;;
+      esac
+
+      if [ $(( $(date +%s) - start )) -lt 30 ]; then
+        fast_crashes=$((fast_crashes + 1))
+      else
+        fast_crashes=0
+      fi
+      if [ "$fast_crashes" -ge 5 ]; then
+        note "quickshell crashed 5 times within 30s each; giving up"
+        hyprctl notify 3 15000 0 "ambxst keeps crashing — see $log" >/dev/null 2>&1
+        exit 1
+      fi
+      note "quickshell crashed ($reason); restarting ambxst and re-locking"
+      relock=1
+      sleep 1
+    done
+  '';
+
   ambxst_wrapper = pkgs.writeShellScriptBin "ambxst" ''
     export PATH="$HOME/.local/bin:$PATH"
     export QML2_IMPORT_PATH="$HOME/.local/lib/qml:$QML2_IMPORT_PATH"
@@ -268,6 +336,7 @@ in
 
       # --- Custom Scripts ---
       qs_restart
+      ambxst_supervise
       gamepad_idle_inhibit
       bluetooth_toggle
       km_ka_restart
