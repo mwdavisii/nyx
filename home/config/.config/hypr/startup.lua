@@ -11,6 +11,7 @@ hl.on("hyprland.start", function()
   -- accounts have none, so an unguarded reload spams "Failed to run a superuser cmd" notifications.
   hl.exec_cmd([[[ -d "/var/cache/hyprpm/$USER" ] && hyprpm reload -n]])
   hl.exec_cmd("gamepad_idle_inhibit >/dev/null 2>&1")
-  hl.exec_cmd("ambxst")
+  -- Supervised: restarts ambxst and re-locks if quickshell crashes (see hypr/default.nix).
+  hl.exec_cmd("ambxst-supervise")
   hl.exec_cmd("~/.config/kmonad/selectKBD.sh")
 end)
