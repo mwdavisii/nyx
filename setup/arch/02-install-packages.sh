@@ -860,9 +860,15 @@ sudo sysctl --quiet --system
 # --- OOM handling ---
 sudo systemctl enable --now systemd-oomd.service
 
-# --- Intel iGPU media driver (QuickSync / VA-API for OBS encoding) ---
+# --- Intel iGPU drivers: VA-API (QuickSync for OBS) + Vulkan (ANV) ---
+# Without vulkan-intel, packages that depend on `vulkan-driver` (steam) let
+# pacman pick nvidia-utils as the provider, leaving no usable Vulkan device —
+# Proton/DXVK games then die right after the shader pre-compile step.
 if lspci | grep -iE '(vga|display).*intel' >/dev/null; then
-  sudo pacman -S --needed --noconfirm intel-media-driver
+  sudo pacman -S --needed --noconfirm intel-media-driver vulkan-intel
+  if grep -q '^\[multilib\]' /etc/pacman.conf; then
+    sudo pacman -S --needed --noconfirm lib32-vulkan-intel
+  fi
 fi
 
 # --- snapper (root only, when the @snapshots layout from 01-install.sh exists) ---
