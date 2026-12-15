@@ -39,6 +39,10 @@ elif [ -f /etc/dgx-release ] || grep -qi 'dgx' /etc/os-release 2>/dev/null; then
   sudo apt-get -y upgrade
   setup/dgx/01-install-packages.sh --sync
   home-manager switch --show-trace --flake .#$hostName
+elif grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+  # NixOS-WSL: build and set as the boot generation; it activates on the next
+  # WSL restart (`wsl --shutdown`) instead of switching the live system.
+  sudo nixos-rebuild boot --show-trace --flake .#$hostName
 else
   sudo nixos-rebuild switch --show-trace --flake .#$hostName
 fi

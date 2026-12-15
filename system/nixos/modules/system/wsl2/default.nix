@@ -21,7 +21,7 @@ in
       docker-desktop.enable = false;
     };
     programs.nix-ld.enable = true;
-    system.stateVersion = "25.05";
+    system.stateVersion = "26.05";
     programs.zsh.enable = true;
     time.timeZone = "America/Chicago";
     networking.hostName = "${hostname}";
