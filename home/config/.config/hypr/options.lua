@@ -6,7 +6,12 @@ hl.config({
   },
   input = {
     kb_layout = "us",
-    kb_options = "grp:alt_shift_toggle",
+    -- Keep this empty. main_mod is SUPER+CTRL+ALT, so every main_mod+SHIFT bind
+    -- holds ALT+SHIFT. grp:alt_shift_toggle turns that chord into an xkb group
+    -- switch, which changes the keysym for the key that follows and silently
+    -- kills every SHIFT-augmented bind (main_mod+SHIFT+B for chrome, +S, +P, +L,
+    -- and the workspace-move digits). There is only one layout anyway.
+    kb_options = "",
     kb_rules = "",
     follow_mouse = 2,
     sensitivity = 1,
